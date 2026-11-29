@@ -28,10 +28,17 @@ deliveries = Table('deliveries', schema, Column('id', String, primary_key=True),
 DAY = 86400
 
 
+class Place(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
+    label: str = Field(min_length=1, max_length=300)
+    lat: float = Field(ge=-90, le=90, strict=True, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, strict=True, allow_inf_nan=False)
+
+
 class NewDelivery(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
-    departure: str = Field(min_length=1, max_length=300)
-    arrival: str = Field(min_length=1, max_length=300)
+    departure: str | Place
+    arrival: str | Place
     departure_time: str = Field(min_length=16, max_length=60)
     urban: bool
     phone: str = Field(pattern=r'^\+?[\d ()-]{7,22}$')
@@ -134,7 +141,9 @@ def delivery_router(signed_in, get_service, clock=time):
     @router.post('', status_code=201)
     def create(body: NewDelivery, request: Request):
         customer = owner(request)
-        prediction = get_service().predict_trip(body.departure, body.arrival, body.departure_time, urban=body.urban)
+        dep = body.departure.model_dump() if isinstance(body.departure, Place) else body.departure
+        arr = body.arrival.model_dump() if isinstance(body.arrival, Place) else body.arrival
+        prediction = get_service().predict_trip(dep, arr, body.departure_time, urban=body.urban)
         route = prediction['route']
         planned = datetime.fromisoformat(prediction['estimated_arrival_time']).timestamp()
         now = clock()

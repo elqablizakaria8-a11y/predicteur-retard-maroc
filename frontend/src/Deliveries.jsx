@@ -16,9 +16,26 @@ export async function deliveryRequest(path = '', { method = 'GET', token, data, 
   if (!response.ok) {
     const error = new Error(body?.error?.message || (typeof body?.detail === 'string' && body.detail) || 'Vérifiez les informations et réessayez.');
     error.status = response.status;
+    error.details = body?.error;
     throw error;
   }
   return body;
+}
+
+async function resolvePlace(query) {
+  const res = await fetch('/api/geocode', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  const body = await res.json().catch(() => null);
+  if (res.status === 409 && body?.error?.candidates) {
+    return { ambiguous: true, candidates: body.error.candidates, message: body.error.message };
+  }
+  if (!res.ok) {
+    throw new Error(body?.error?.message || 'Lieu introuvable.');
+  }
+  return { ambiguous: false, place: body };
 }
 
 function ShareLink({ title, url, phone = '' }) {
@@ -55,6 +72,9 @@ export default function Deliveries({ tripConfig, onExpired }) {
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
   const [version, setVersion] = useState(0);
+  const [ambiguity, setAmbiguity] = useState(null);
+  const [confirmed, setConfirmed] = useState({ departure: null, arrival: null });
+  const depRef = useRef(null), arrRef = useRef(null);
   useEffect(() => {
     const ctrl = new AbortController();
     let timer;
@@ -88,10 +108,42 @@ export default function Deliveries({ tripConfig, onExpired }) {
       return;
     }
     values.urban = values.urban === 'true';
-    setPending(true); setError('');
+    setPending(true); setError(''); setAmbiguity(null);
     try {
+      let depPayload = values.departure;
+      if (confirmed.departure?.label === values.departure) {
+        depPayload = { label: confirmed.departure.label, lat: confirmed.departure.lat, lon: confirmed.departure.lon };
+      } else {
+        const depRes = await resolvePlace(values.departure);
+        if (depRes.ambiguous) {
+          setAmbiguity({ field: 'departure', candidates: depRes.candidates });
+          setError(depRes.message);
+          setPending(false);
+          return;
+        }
+        depPayload = { label: depRes.place.label, lat: depRes.place.lat, lon: depRes.place.lon };
+        setConfirmed(prev => ({ ...prev, departure: depPayload }));
+      }
+
+      let arrPayload = values.arrival;
+      if (confirmed.arrival?.label === values.arrival) {
+        arrPayload = { label: confirmed.arrival.label, lat: confirmed.arrival.lat, lon: confirmed.arrival.lon };
+      } else {
+        const arrRes = await resolvePlace(values.arrival);
+        if (arrRes.ambiguous) {
+          setAmbiguity({ field: 'arrival', candidates: arrRes.candidates });
+          setError(arrRes.message);
+          setPending(false);
+          return;
+        }
+        arrPayload = { label: arrRes.place.label, lat: arrRes.place.lat, lon: arrRes.place.lon };
+        setConfirmed(prev => ({ ...prev, arrival: arrPayload }));
+      }
+
+      values.departure = depPayload;
+      values.arrival = arrPayload;
       const result = await deliveryRequest('', { method: 'POST', data: values });
-      setReceipt({ ...result, phone: values.phone }); setForm(false); setVersion(v => v + 1);
+      setReceipt({ ...result, phone: values.phone }); setForm(false); setConfirmed({ departure: null, arrival: null }); setVersion(v => v + 1);
     } catch (failure) {
       if (failure.status === 401) onExpired();
       else setError(failure.name === 'TimeoutError' ? 'Le serveur met du temps à répondre. Vérifiez la liste des livraisons avant de réessayer.' : failure.message);
@@ -99,19 +151,35 @@ export default function Deliveries({ tripConfig, onExpired }) {
   }
   return <div className="delivery-workspace">
     <header className="delivery-heading"><div><h1>Mes livraisons</h1><p>Retrouvez vos trajets et leur heure d’arrivée prévue.</p></div>
-      {!form && <button className="primary-button" onClick={() => { setReceipt(null); setError(''); setForm(true); }}>Nouvelle livraison</button>}
+      {!form && <button className="primary-button" onClick={() => { setReceipt(null); setError(''); setAmbiguity(null); setConfirmed({ departure: null, arrival: null }); setForm(true); }}>Nouvelle livraison</button>}
     </header>
     {form && <form className="card tracking-card delivery-form" noValidate onSubmit={create}>
       <h2>Nouvelle livraison</h2>
       <datalist id="delivery-cities">{tripConfig?.cities.map(city => <option key={city} value={city} />)}</datalist>
-      <label>Départ<input name="departure" list="delivery-cities" required placeholder="Casablanca" /></label>
-      <label>Destination<input name="arrival" list="delivery-cities" required placeholder="Rabat" /></label>
+      <label>Départ<input ref={depRef} name="departure" list="delivery-cities" required placeholder="Casablanca" onChange={() => { setAmbiguity(null); setConfirmed(prev => ({ ...prev, departure: null })); }} /></label>
+      <label>Destination<input ref={arrRef} name="arrival" list="delivery-cities" required placeholder="Rabat" onChange={() => { setAmbiguity(null); setConfirmed(prev => ({ ...prev, arrival: null })); }} /></label>
       <label>Départ · heure du Maroc<input type="datetime-local" name="departure_time" defaultValue={tripConfig?.default_departure} min={tripConfig?.min_departure} max={tripConfig?.max_departure} required /></label>
       <label>Type de trajet<select name="urban"><option value="false">Interurbain</option><option value="true">Urbain</option></select></label>
       <label>Téléphone du livreur<input type="tel" name="phone" required placeholder="+212…" /></label>
       <label>E-mail du livreur (facultatif)<input type="email" name="driver_email" /></label>
       <label>E-mail du destinataire (facultatif)<input type="email" name="recipient_email" /></label>
       <p>{list?.email_enabled ? 'Les contacts renseignés recevront leur lien par e-mail.' : 'Envoi par e-mail indisponible. Partagez les liens par copie, QR code ou WhatsApp.'}</p>
+      {ambiguity && (
+        <div className="delivery-actions" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <p style={{ margin: 0, fontWeight: 600 }}>Précisez {ambiguity.field === 'departure' ? 'le départ' : 'la destination'} :</p>
+          {ambiguity.candidates.map((cand, i) => (
+            <button key={i} type="button" onClick={() => {
+              const target = ambiguity.field === 'departure' ? depRef.current : arrRef.current;
+              if (target) target.value = cand.label;
+              setConfirmed(prev => ({ ...prev, [ambiguity.field]: { label: cand.label, lat: cand.lat, lon: cand.lon } }));
+              setAmbiguity(null);
+              setError('');
+            }}>
+              📍 {cand.label}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {pending && <p role="status">Calcul du trajet et préparation des liens…</p>}
       <div className="delivery-actions"><button type="submit" className="primary-button" disabled={pending}>{pending ? 'Création en cours…' : 'Créer la livraison'}</button>
