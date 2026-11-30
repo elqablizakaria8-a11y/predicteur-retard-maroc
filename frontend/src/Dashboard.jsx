@@ -1,28 +1,29 @@
 import { EmptyState, Skeleton } from './UiStates.jsx';
-import { Bell, CircleHelp, House, Info, LocateFixed, Route, Search, Truck } from 'lucide-react';
+import { Bell, CircleHelp, House, History, Info, LocateFixed, Route, Search, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { WaselIcon, WaselLogoWhite } from './Logo.jsx';
 
 const pages = [
   { id: 'home', label: 'Accueil', icon: House },
-  { id: 'plan', label: 'Planifier un trajet', icon: Route },
+  { id: 'plan', label: 'Planifier un trajet', shortLabel: 'Planifier', icon: Route },
   { id: 'simulation', label: 'Simulation', icon: Truck },
-  { id: 'tracking', label: 'Suivi GPS', icon: LocateFixed },
+  { id: 'tracking', label: 'Suivi GPS', shortLabel: 'GPS', icon: LocateFixed },
+  { id: 'history', label: 'Historique', icon: History },
 ];
 
 export function Sidebar({ view, navigate, onAbout }) {
   return (
-    <aside className="sidebar">
+    <aside className="sidebar wasel-nav" data-view={view}>
       <button className="brand" onClick={() => navigate('home')} aria-label="Wasel, accueil">
         <WaselLogoWhite />
         <span className="compact-brand"><WaselIcon /></span>
       </button>
       <div className="nav-heading">ESPACE DE TRAVAIL</div>
       <nav aria-label="Navigation principale">
-        {pages.map(({ id, label, icon: Icon }) => (
+        {pages.map(({ id, label, shortLabel, icon: Icon }) => (
           <button key={id} className={`nav-item${view === id ? ' active' : ''}`}
             aria-label={label} aria-current={view === id ? 'page' : undefined} onClick={() => navigate(id)}>
-            <Icon size={19} aria-hidden="true" /><span>{label}</span>
+            <Icon size={19} aria-hidden="true" /><span className="nav-full">{label}</span><span className="nav-short" aria-hidden="true">{shortLabel || label}</span>
           </button>
         ))}
       </nav>

@@ -1,94 +1,91 @@
-.wasel-home { display: grid; gap: clamp(28px, 5vw, 56px); }
-.home-hero {
+main.wasel-home {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  min-height: 380px;
+  gap: clamp(16px, 2.2vw, 34px);
+  min-height: calc(100svh - 80px);
+  background: #f5f3e9;
+  color: #193831;
+}
+.home-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
   overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--green);
-  color: white;
+  min-height: clamp(330px, 31vw, 490px);
+  border-radius: 22px;
+  background: #103c35;
 }
-.home-hero-copy { padding: clamp(25px, 5vw, 62px); align-self: center; }
-.home-hero h1 {
-  color: white;
-  font-size: clamp(2.3rem, 4.9vw, 4.7rem);
-  line-height: 1.02;
-  margin: 16px 0;
-  max-width: 10ch;
-}
-.home-hero p { color: #dfede5; max-width: 36ch; line-height: 1.65; }
-.home-kicker, .home-actions, .hero-route { display: flex; align-items: center; gap: 10px; }
-.home-kicker { color: #d9f69c; font-size: .875rem; }
-.home-actions { flex-wrap: wrap; margin-top: 23px; }
-.home-hero .primary-button { background: #d9f69c; color: #123c30; }
-.home-hero .primary-button:hover { background: #ecffc6; }
-.home-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #a3bdb0;
-  border-radius: var(--radius-control);
-  padding: 11px 13px;
-  font-size: .875rem;
-  color: white;
-}
-.home-secondary:hover { background: #26604e; }
-.home-hero-visual {
-  display: flex;
-  align-items: end;
-  padding: 22px;
-  background: linear-gradient(180deg, transparent 50%, #082b21b8),
-    url('./images/forest-road.jpg') center 46% / cover;
-}
-.hero-route { background: white; color: var(--green); padding: 12px 16px; border-radius: 12px; font-weight: 650; }
-.hero-route small { display: block; font-weight: 450; margin-top: 3px; }
-.home-section h2, .home-sources h2, .home-cta h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
-.home-section-note { color: var(--muted); margin-top: 6px; }
-.home-steps, .home-features {
+.home-cover-copy {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
-  gap: 14px;
-  margin: 17px 0 0;
-  padding: 0;
-  list-style: none;
+  align-content: center;
+  justify-items: start;
+  padding: clamp(24px, 3.6vw, 60px);
+  background: linear-gradient(110deg,#143b34f0,#123b37aa), url('./images/tracking-contours.png') 20% 40% / 530px, #234d40;
 }
-.home-step, .home-feature, .home-sources { padding: var(--space-md); height: 100%; }
-.home-step { padding: 0; overflow: hidden; }
-.step-photo { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: center 48%; }
-.step-copy { padding: var(--space-md); }
-.home-step h3, .home-feature h3 { font-size: 1rem; margin: 12px 0 5px; }
-.home-step p, .home-feature p, .home-sources p { color: var(--muted); line-height: 1.55; }
-.step-preview {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: fit-content;
-  min-height: 34px;
-  padding: 5px 8px;
-  border-radius: 10px;
-  background: #eaf3ed;
-  color: var(--green);
-  font-weight: 650;
-  font-size: .875rem;
+.home-location,.home-trip-label { font-size: .76rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.home-location { display: flex; gap: 8px; align-items: center; color: #c4e2be; }
+.home-cover h1 { color: #fff9e9; font-size: clamp(2.7rem, 5.1vw, 5.65rem); line-height: .99; letter-spacing: -.055em; margin: .25em 0; }
+.home-intro { max-width: 35ch; color: #e0eae1; line-height: 1.55; font-size: clamp(.92rem, 1.1vw, 1.08rem); }
+.home-start { display: inline-flex; align-items: center; gap: 15px; min-height: 46px; margin-top: 22px; padding: 11px 17px; border-radius: 8px; background: #ecedb9; color: #163a30; font-weight: 650; }
+.home-start:hover { background: #fcfbd6; }
+.home-cover-image { background: url('./images/forest-road.jpg') center 49% / cover; }
+.home-destinations { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(12px,1.3vw,20px); }
+.home-tool {
+  --tool-accent: #745830;
+  --tool-wash: #f3e8d0;
+  display: grid; align-content: start; gap: 7px; padding: clamp(17px,1.8vw,28px);
+  text-align: left; color: #233d34; background: #fffef9; border: 1px solid #d7dcd0; border-radius: 14px;
 }
-.step-preview svg { flex-shrink: 0; }
-.home-example { margin: 16px 0 0; }
-.home-sources { padding: var(--space-lg); }
-.home-sources p { margin-top: 10px; max-width: 76ch; }
-.home-cta { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.wasel-home .page-footer { margin-top: 0; }
-.metric-unit { margin-left: .35em; font-size: .58em; color: var(--muted); }
-@media (max-width: 700px) {
-  .home-hero { grid-template-columns: 1fr; }
-  .home-hero-visual { min-height: 215px; }
-  .nav-item span { display: none; }
-  .sidebar .nav-item { min-width: 43px; justify-content: center; }
-}
+.home-tool-simulation { --tool-accent: #255361; --tool-wash: #ddeded; }
+.home-tool-tracking { --tool-accent: #1b674b; --tool-wash: #dfefde; }
+.home-tool-icons { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; color: var(--tool-accent); }
+.home-tool-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--tool-wash); }
+.home-tool strong { font-size: clamp(1.12rem,1.65vw,1.55rem); line-height: 1.25; letter-spacing: -.035em; }
+.home-tool > span:last-child { color: #4e6157; font-size: .91rem; line-height: 1.55; max-width: 39ch; }
+.home-tool:hover { border-color: var(--tool-accent); box-shadow: 0 4px 14px #233c290d; }
+.home-footer,.home-footer div { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+.home-footer { justify-content:space-between; color:#5b6b60; font-size:.79rem; }
+.home-footer a:hover { text-decoration:underline; }
 
-.home-step-number { color: var(--sidebar); }
-.home-route-preview { position: absolute; inset: 15% 12% 25%; display: grid; place-items: center; pointer-events: none; }
-.home-route-preview svg { width: min(100%, 320px); overflow: visible; }
-.home-route-preview path { stroke: var(--route); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.home-route-preview circle { fill: var(--surface); stroke: var(--route); stroke-width: 4; }
-.home-hero-visual { position: relative; }
-.home-hero-visual .hero-route { position: relative; }
+@media(max-width:760px){
+  .home-cover { grid-template-columns: 1fr; }
+  .home-cover-image { min-height:155px; background-position:center 40%; }
+  .home-destinations { grid-template-columns:1fr; }
+  .home-tool { grid-template-columns:42px 1fr; column-gap:14px; }
+  .home-tool-icons { grid-row:1/3; align-self:center; margin:0; }
+  .home-tool-icons > svg { display:none; }
+  .home-intro { max-width:38ch; }
+
+  .home-tool > span:last-child { max-width:none; }
+}
+.home-guide { border-block: 1px solid #cdd6c9; padding: 4px 0; }
+.home-guide summary { display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; min-height:48px; font-weight:600; }
+.home-guide summary::-webkit-details-marker { display:none; }
+.home-guide[open] summary svg { transform:rotate(180deg); }
+.home-guide p { max-width:84ch; margin:0 0 12px; font-size:.91rem; line-height:1.65; color:#4e6157; }
+.home-insights { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:18px; }
+.journey-ticket,.home-history-card { padding:clamp(20px,2.2vw,34px); border-radius:18px; }
+.journey-ticket { background:#fffdf5; border:1px solid #d6d9c9; }
+.journey-ticket header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.journey-ticket h2,.home-history-card h2 { font-size:clamp(1.45rem,2.3vw,2.15rem); line-height:1.15; letter-spacing:-.045em; }
+.journey-ticket h2 { margin-top:6px; color:#183c30; }
+.journey-ticket h2 span { color:#7f906e; }
+.ticket-duration { display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border-radius:18px; background:#e5ecdc; color:#395b3e; font-size:.82rem; font-weight:650; }
+.ticket-times { display:flex; align-items:center; gap:14px; margin:22px 0; }
+.ticket-times small,.ticket-times strong { display:block; }
+.ticket-times small { color:#54665b; font-size:.8rem; }
+.ticket-times strong { font-size:clamp(1.55rem,2.5vw,2.1rem); letter-spacing:-.04em; }
+.ticket-times > div:last-child { text-align:right; }
+.ticket-track { display:flex; align-items:center; flex:1; gap:7px; color:#688866; }
+.ticket-track i { flex:1; border-top:2px dashed #acb99f; }
+.journey-ticket footer { display:flex; align-items:center; flex-wrap:wrap; gap:6px 22px; padding-top:14px; border-top:1px dashed #c6d0bc; color:#4c6355; font-size:.85rem; }
+.journey-ticket footer b { color:#203f33; margin-left:5px; }
+.home-history-card { display:grid; align-content:center; justify-items:start; gap:10px; background:linear-gradient(110deg,#193f37fb,#234a3ce6),url('./images/tracking-contours.png') right / 450px,#294f3f; color:#fffbee; }
+.home-history-card > svg { color:#dbdfa2; }
+.home-history-card h2 { color:inherit; }
+.home-history-card p { color:#dde7d9; line-height:1.5; max-width:38ch; font-size:.92rem; }
+.home-history-card button { display:inline-flex; align-items:center; gap:10px; min-height:42px; border-radius:8px; background:#e8edc2; color:#183c30; padding:8px 13px; font-weight:600; }
+.home-history-card button:hover { background:#f8f8d6; }
+.estimate-guide { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px 25px; margin:10px 0 16px; }
+.estimate-guide h3 { margin:7px 0; font-size:1rem; }
+.estimate-guide svg { color:#42715a; }
+@media(max-width:760px){.home-insights,.estimate-guide{grid-template-columns:minmax(0,1fr)}.ticket-times{gap:8px}.estimate-guide p{margin-bottom:0}}

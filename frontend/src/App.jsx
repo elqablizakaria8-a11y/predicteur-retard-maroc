@@ -5,10 +5,20 @@ import Home from './Home.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MapPanel from './MapPanel.jsx';
 import PageBanner from './PageBanner.jsx';
+import './route-views.css';
 import { Route, Navigation, MapPin, Clock3, CloudSun, Truck, Check, Info, X, LoaderCircle, CalendarDays, ShieldCheck, Flag } from 'lucide-react';
 import { advanceSimulation, buildTrack } from './simulation.js';
 
 const number = (value, digits = 1) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: digits }).format(value);
+function outsideWindow(value, schedule) {
+  return !value || value < schedule.min_departure || value > schedule.max_departure;
+}
+
+function displayLocalDate(value) {
+  const [day, time] = value.split('T');
+  return day.split('-').reverse().join('/') + ' à ' + time;
+}
+
 function arrivalMinutes(iso) {
   const [hours, minutes] = iso.slice(11, 16).split(':').map(Number);
   return hours * 60 + minutes;
@@ -21,7 +31,7 @@ async function request(path, body, signal) {
   try {
     const response = await fetch(`/api/${path}`, { method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined, signal: controller.signal });
+      body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: controller.signal });
     let data;
     try { data = await response.json(); } catch { throw new Error('Le serveur ne répond pas correctement. Réessayez dans un instant.'); }
     if (!response.ok) {
@@ -37,13 +47,14 @@ async function request(path, body, signal) {
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
 }
 
-const routes = { home: '', plan: '#/planifier', simulation: '#/simulation', tracking: '#/suivi' };
+const routes = { home: '', plan: '#/planifier', simulation: '#/simulation', tracking: '#/suivi', history: '#/historique' };
 
 function readView(hash) {
   const path = hash.split('?')[0];
   if (path === routes.plan) return 'plan';
   if (path === routes.simulation) return 'simulation';
   if (path === routes.tracking) return 'tracking';
+  if (path === routes.history) return 'history';
   return 'home';
 }
 
@@ -73,21 +84,41 @@ export default function App() {
   const fraction = Math.min(1, elapsed / duration), complete = !!result && fraction >= 1;
   const dirty = result && JSON.stringify(form) !== JSON.stringify(lastForm);
 
+  const manualDeparture = useRef(false);
+  const departureInput = useRef(null);
+  const [scheduleWarning, setScheduleWarning] = useState('');
+
+  async function useSuggestedDeparture() {
+    try {
+      const fresh = await request('config');
+      setConfig(fresh);
+      manualDeparture.current = false;
+      setForm(old => ({ ...old, departure_time: fresh.default_departure }));
+      setSelection(null); setScheduleWarning(''); setError('');
+      departureInput.current?.focus();
+    } catch (failure) { setError(failure.message); }
+  }
+
   async function loadConfig(signal) {
     setConfigError('');
     try {
       const data = await request('config', null, signal);
       if (signal?.aborted || !mounted.current) return;
       setConfig(data);
-      setForm(old => ({ ...old, departure_time: old.departure_time || data.default_departure }));
+      setForm(old => ({ ...old, departure_time: !manualDeparture.current && outsideWindow(old.departure_time, data) ? data.default_departure : old.departure_time }));
     } catch (e) { if (!signal?.aborted && mounted.current) setConfigError(e.message); }
   }
   useEffect(() => {
     mounted.current = true;
-    const controller = new AbortController();
-    loadConfig(controller.signal);
-    return () => { mounted.current = false; controller.abort(); };
+    return () => { mounted.current = false; };
   }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => { if (!document.hidden) loadConfig(controller.signal); };
+    refresh();
+    if (view === 'plan') window.addEventListener('focus', refresh);
+    return () => { controller.abort(); window.removeEventListener('focus', refresh); };
+  }, [view]);
   useEffect(() => {
     if (!running || !result) return;
     let previous = performance.now(), frame;
@@ -107,7 +138,7 @@ export default function App() {
 
   const update = (key, value) => { setForm(old => ({ ...old, [key]: value })); setSelection(null); setError(''); };
   async function plan(snapshot = { ...form }, resolved = {}) {
-    setLoading(true); setError(''); setSelection(null); setRunning(false);
+    setLoading(true); setError(''); setScheduleWarning(''); setSelection(null); setRunning(false);
     try {
       for (const field of ['departure', 'arrival']) {
         if (!resolved[field]) {
@@ -117,6 +148,17 @@ export default function App() {
             throw e;
           }
         }
+      }
+      const fresh = await request('config');
+      setConfig(fresh);
+      if (outsideWindow(snapshot.departure_time, fresh)) {
+        if (manualDeparture.current) {
+          setScheduleWarning('Ce départ est hors de la période disponible. Modifiez la date ou utilisez l’heure proposée.');
+          departureInput.current?.focus();
+          return;
+        }
+        snapshot = { ...snapshot, departure_time: fresh.default_departure };
+        setForm(old => ({ ...old, departure_time: snapshot.departure_time }));
       }
       const data = await request('predict', { departure: resolved.departure, arrival: resolved.arrival, departure_time: snapshot.departure_time, urban: snapshot.urban });
       buildTrack(data.route.geometry.coordinates);
@@ -146,7 +188,7 @@ export default function App() {
       <Topbar onSignOut={customer ? signOut : undefined} view={view} navigate={navigate} onAbout={() => setAbout(true)} notification={error || result?.alert.label} />
 
       {view === 'home' ? <Home navigate={navigate} /> :
-        view === 'tracking' ? <LiveTracking tripConfig={config} key={trackingVersion} hash={hash} onSessionChange={setCustomer} /> : <main>
+        (view === 'tracking' || view === 'history') ? <LiveTracking history={view === 'history'} tripConfig={config} key={trackingVersion} hash={hash} onSessionChange={setCustomer} /> : <main className={view === 'simulation' ? 'route-view route-sim' : 'route-view route-plan'}>
         <PageBanner simulation={view === 'simulation'} />
 
         {configError && <div className="notice error-notice" role="alert"><Info size={19} /><span>{configError}</span><button onClick={() => loadConfig()}>Réessayer</button></div>}
@@ -163,7 +205,7 @@ export default function App() {
         <div className={view === "simulation" ? "content-grid tracking-layout" : "content-grid"}>
           <section className="planner card">
             {view === 'plan' ? <>
-              <div className="section-heading"><span className="section-icon"><Route size={19} /></span><div><h2>Votre itinéraire</h2><p>Les détails de votre prochain trajet</p></div></div>
+              <div className="section-heading"><span className="section-icon"><Route size={19} /></span><div><h2>Votre itinéraire</h2></div></div>
               <form onSubmit={event => { event.preventDefault(); plan(); }}>
                 <fieldset disabled={loading || !config}>
                   <div className="route-inputs"><label htmlFor="departure">Point de départ</label><div className="location-input"><span className="waypoint-dot origin" /><input id="departure" list="cities" value={form.departure} onChange={e => update('departure', e.target.value)} placeholder="Ville ou adresse de départ" required maxLength={300} autoComplete="off" /></div>
@@ -171,7 +213,12 @@ export default function App() {
                     <label htmlFor="arrival">Destination</label><div className="location-input"><span className="waypoint-dot destination" /><input id="arrival" list="cities" value={form.arrival} onChange={e => update('arrival', e.target.value)} placeholder="Ville ou adresse d’arrivée" required maxLength={300} autoComplete="off" /></div>
                   </div>
                   <datalist id="cities">{config?.cities.map(city => <option key={city} value={city} />)}</datalist>
-                  <label className="date-label" htmlFor="departure-time">Date et heure de départ <span>Heure Maroc</span></label><div className="date-input"><CalendarDays size={17} /><input id="departure-time" type="datetime-local" required value={form.departure_time} min={config?.min_departure} max={config?.max_departure} onChange={e => update('departure_time', e.target.value)} /></div>
+                  <label className="date-label" htmlFor="departure-time">Date et heure de départ <span>Heure Maroc</span></label><div className="date-input"><CalendarDays size={17} /><input ref={departureInput} id="departure-time" type="datetime-local" required value={form.departure_time} min={config?.min_departure} max={config?.max_departure} onInvalid={e => { if (e.currentTarget.validity.rangeUnderflow || e.currentTarget.validity.rangeOverflow) setScheduleWarning('Choisissez un départ dans la période disponible.'); }} onChange={e => { manualDeparture.current = true; setScheduleWarning(''); update('departure_time', e.target.value); }} /></div>
+                  <div className="departure-help">
+                    {config && <small>Du {displayLocalDate(config.min_departure)} au {displayLocalDate(config.max_departure)}.</small>}
+                    <button type="button" onClick={useSuggestedDeparture}>Utiliser le départ conseillé</button>
+                  </div>
+                  {scheduleWarning && <p className="notice inline-error" role="alert">{scheduleWarning}</p>}
                   <div className="field-label">Type de trajet</div><div className="trip-types">{[[false, 'Interurbain', 'Entre deux villes'], [true, 'Urbain', 'Dans la même ville']].map(([value, label, description]) => <label key={label} className={form.urban === value ? 'trip-type selected' : 'trip-type'}><input type="radio" name="trip-type" checked={form.urban === value} onChange={() => update('urban', value)} /><span><strong>{label}</strong><small>{description}</small></span>{form.urban === value && <Check size={14} />}</label>)}</div>
                   <button type="submit" className="primary-button calculate-button">{loading ? <LoaderCircle className="spin" size={18} /> : <Navigation size={18} />}{loading ? 'Calcul de votre trajet…' : 'Estimer mon trajet'}</button>
                 </fieldset>
@@ -181,14 +228,14 @@ export default function App() {
               {error && <div className="notice inline-error" role="alert"><Info size={18} /><span>{error}</span></div>}
               {selection && <div className="place-selection"><h3>Précisez {selection.field === 'departure' ? 'le départ' : 'la destination'}</h3><p>Plusieurs lieux correspondent à votre recherche.</p>{selection.candidates.map((candidate, i) => <button key={i} disabled={loading} onClick={() => plan(selection.snapshot, { ...selection.resolved, [selection.field]: candidate })}><MapPin size={16} /><span>{candidate.label}</span></button>)}</div>}
             </> : <>
-              <div className="section-heading"><span className="section-icon"><Truck size={19} /></span><div><h2>Livraison de démonstration</h2><p>Un parcours entièrement simulé</p></div></div>
-              {result ? <><div className="demo-banner"><Info size={17} /><span>Aucune position GPS réelle n’est utilisée.</span></div><div className="delivery-timeline"><div><span className="timeline-circle"><Check size={14} /></span><strong>Itinéraire préparé</strong><small>{result.route.departure.label.split(',')[0]}</small></div><div><span className={`timeline-circle ${elapsed > 0 ? 'filled' : ''}`}><Truck size={14} /></span><strong>{complete ? 'Parcours terminé' : running ? 'Livraison en cours' : elapsed > 0 ? 'Simulation en pause' : 'Prêt au départ'}</strong><small>{number(fraction * 100, 0)} % du parcours</small></div><div><span className={`timeline-circle ${complete ? 'filled' : ''}`}><Flag size={14} /></span><strong>Destination</strong><small>{result.route.arrival.label.split(',')[0]}</small></div></div><div className="simulation-explainer"><h3>Comment ça fonctionne ?</h3><p>Le marqueur suit la route calculée. Sa vitesse est proportionnelle à la durée estimée, accélérée pour la démonstration.</p></div></> : <div className="empty-simulation"><Truck size={36} /><h3>Votre parcours commence ici.</h3><p>Estimez d’abord un trajet pour lancer sa simulation.</p><button className="primary-button" onClick={() => navigate('plan')}>Planifier un trajet</button></div>}
+              <div className="section-heading"><span className="section-icon"><Truck size={19} /></span><div><h2>Feuille de route</h2><p>{result ? result.route.departure.label.split(',')[0] + ' → ' + result.route.arrival.label.split(',')[0] : 'Aucun itinéraire sélectionné'}</p></div></div>
+              {result ? <><div className="demo-banner"><Info size={17} /><span>Aucune position GPS réelle n’est utilisée.</span></div><div className="delivery-timeline"><div><span className="timeline-circle"><Check size={14} /></span><strong>Itinéraire préparé</strong><small>{result.route.departure.label.split(',')[0]}</small></div><div><span className={`timeline-circle ${elapsed > 0 ? 'filled' : ''}`}><Truck size={14} /></span><strong>{complete ? 'Parcours terminé' : running ? 'Livraison en cours' : elapsed > 0 ? 'Simulation en pause' : 'Prêt au départ'}</strong><small>{number(fraction * 100, 0)} % du parcours</small></div><div><span className={`timeline-circle ${complete ? 'filled' : ''}`}><Flag size={14} /></span><strong>Destination</strong><small>{result.route.arrival.label.split(',')[0]}</small></div></div><div className="simulation-explainer"><h3>Comment ça fonctionne ?</h3><p>Le marqueur suit la route calculée. Sa vitesse est proportionnelle à la durée estimée, accélérée pour la démonstration.</p></div></> : <div className="empty-simulation"><p>Choisissez votre départ et votre destination pour lancer la simulation.</p><button className="primary-button" onClick={() => navigate('plan')}>Planifier un trajet</button></div>}
               {result && <button className="secondary-button w-full" onClick={() => navigate('plan')}>Modifier le trajet</button>}
             </>}
           </section>
 
           <div className="journey-panel">
-            <section className="map-card card"><div className="map-heading"><div><h2>Aperçu de l’itinéraire</h2><span>{result ? `${number(result.distance_km)} km de route` : 'Votre prochain trajet, en un coup d’œil'}</span></div><span className="simulation-badge"><Truck size={14} />SIMULATION</span></div>
+            <section className="map-card card"><div className="map-heading"><div><h2>{view === 'simulation' ? 'Carte de la simulation' : 'Carte de l’itinéraire'}</h2>{result && <span>{number(result.distance_km)} km de route</span>}</div>{view === 'simulation' && <span className="simulation-badge"><Truck size={14} />Simulation</span>}</div>
               <MapPanel result={result} track={track} fraction={fraction} running={running} mapRef={mapRef} />
             </section>
             <section className="delivery-details card" aria-labelledby="delivery-details-title"><h2 id="delivery-details-title">Détails du trajet</h2>

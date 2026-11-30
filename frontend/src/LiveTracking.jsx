@@ -1,3 +1,5 @@
+import PublicDelivery from './PublicDelivery.jsx';
+import DeliveryHistory from './DeliveryHistory.jsx';
 import Deliveries from './Deliveries.jsx';
 import TrackingSignIn from './TrackingSignIn.jsx';
 import { useEffect, useCallback, useState } from 'react';
@@ -20,7 +22,7 @@ async function trackingRequest(path, token, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-function CreateDelivery({ tripConfig, resetToken, googleError, onSessionChange }) {
+function CreateDelivery({ history, deliveryId, tripConfig, resetToken, googleError, onSessionChange }) {
   const [config, setConfig] = useState(null);
   const expire = useCallback(() => {
     setConfig(previous => ({ ...previous, signed_in: false }));
@@ -49,7 +51,7 @@ function CreateDelivery({ tripConfig, resetToken, googleError, onSessionChange }
   }, [onSessionChange]);
 
   async function authenticate(mode, values, remember) {
-    const paths = { login: '/session?remember=' + remember, setup: '/setup', forgot: '/forgot', reset: '/reset' };
+    const paths = { login: '/session?remember=' + remember, signup: '/signup', forgot: '/forgot', reset: '/reset' };
     setPending(true);
     setError('');
     try {
@@ -72,14 +74,17 @@ function CreateDelivery({ tripConfig, resetToken, googleError, onSessionChange }
     }
   }
 
-  if (!signedIn) return <TrackingSignIn config={config} pending={pending} error={error}
+  if (!signedIn) return <TrackingSignIn history={history} config={config} pending={pending} error={error}
     resetToken={resetToken} submit={authenticate} />;
 
+  if (history) return <DeliveryHistory onExpired={expire} />;
+  if (deliveryId) return <PublicDelivery key={deliveryId} deliveryId={deliveryId} />;
   return <Deliveries tripConfig={tripConfig} onExpired={expire} />;
 }
 
-export default function LiveTracking({ tripConfig, hash, onSessionChange }) {
+export default function LiveTracking({ history, tripConfig, hash, onSessionChange }) {
   const params = new URLSearchParams(hash.split('?')[1]);
-  return <main className="tracking-page"><CreateDelivery tripConfig={tripConfig} resetToken={params.get('reset')}
-    googleError={params.has('google')} onSessionChange={onSessionChange} /></main>;
+  const Container = params.has('livraison') ? 'div' : 'main';
+  return <Container className="tracking-page"><CreateDelivery history={history} deliveryId={params.get('livraison')} tripConfig={tripConfig} resetToken={params.get('reset')}
+    googleError={params.has('google')} onSessionChange={onSessionChange} /></Container>;
 }

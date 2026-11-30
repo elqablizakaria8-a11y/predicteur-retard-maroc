@@ -1,7 +1,8 @@
+import './gps-desk.css';
 import { useState } from 'react';
 import { Eye, EyeOff, LoaderCircle, LockKeyhole } from 'lucide-react';
 
-export default function TrackingSignIn({ config, pending, error, resetToken, submit }) {
+export default function TrackingSignIn({ history, config, pending, error, resetToken, submit }) {
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login');
   const [visible, setVisible] = useState(false);
   const [notice, setNotice] = useState('');
@@ -24,25 +25,27 @@ export default function TrackingSignIn({ config, pending, error, resetToken, sub
     }
   }
 
-  return <div className="tracking-login">
+  return <div className="tracking-login desk-auth">
     <div className="tracking-login-form">
       <section className="card tracking-card tracking-setup" aria-labelledby="tracking-login-title">
-        <span className="tracking-icon"><LockKeyhole size={24} aria-hidden="true" /></span>
-        <h1 id="tracking-login-title">{{ login: 'Connexion au suivi GPS', setup: 'Configurer le compte client',
+        <span className="tracking-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
+        <h1 id="tracking-login-title">{{ login: history ? 'Connexion à votre historique' : 'Connexion au suivi GPS', signup: 'Créer un compte',
           forgot: 'Récupérer votre compte', reset: 'Modifier le mot de passe' }[mode]}</h1>
-        <form key={mode} onSubmit={authenticate}>
-          {mode === 'login' && <p>Accédez à la position de vos livreurs en temps réel.</p>}
+        <form key={mode} aria-busy={pending} onSubmit={authenticate}>
+          {mode === 'login' && <p>{history ? 'Retrouvez vos livraisons et vos statistiques personnelles.' : 'Accédez à la position de vos livreurs en temps réel.'}</p>}
           {mode !== 'reset' && <label>E-mail<input name="email" type="email" autoComplete="email"
             placeholder="nom@entreprise.com" required maxLength={254} /></label>}
           {mode !== 'forgot' && <label>Mot de passe
             <span className="tracking-password">
               <input name="password" type={visible ? 'text' : 'password'} required maxLength={256}
                 minLength={mode === 'login' ? undefined : 12} placeholder="Votre mot de passe"
+                aria-describedby={['signup','reset'].includes(mode) ? 'desk-password-tip' : undefined}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
               <button type="button" aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                 onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
             </span>
           </label>}
+          {['signup','reset'].includes(mode) && <small id="desk-password-tip">12 caractères minimum.</small>}
           {mode === 'setup' && <label>Clé d’installation<input name="setup_key" type="password"
             autoComplete="off" required maxLength={256} /></label>}
           {mode === 'login' && <div className="tracking-login-options">
@@ -52,14 +55,14 @@ export default function TrackingSignIn({ config, pending, error, resetToken, sub
           {mode === 'forgot' && !config?.reset_available && <p>La récupération par e-mail est indisponible.</p>}
           <button className="primary-button" disabled={pending || !config || (mode === 'forgot' && !config.reset_available)}>
             {pending && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
-            {{ login: 'Se connecter', setup: 'Créer le compte', forgot: 'Envoyer le lien', reset: 'Enregistrer le mot de passe' }[mode]}
+            {{ login: 'Se connecter', signup: 'Créer mon compte', forgot: 'Envoyer le lien', reset: 'Enregistrer le mot de passe' }[mode]}
           </button>
         </form>
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {mode === 'login' && config?.google_available && <a className="tracking-google" href="/api/auth/google">Continuer avec Google</a>}
-        {mode === 'login' && config?.setup_available && <div className="tracking-login-footer">
-          Première configuration ? <button type="button" className="text-button" onClick={() => changeMode('setup')}>Utiliser la clé d’installation</button>
+        {mode === 'login' && <div className="tracking-login-footer">
+          Nouveau client ? <button type="button" className="text-button" onClick={() => changeMode('signup')}>Créer un compte</button>
         </div>}
         {mode !== 'login' && <button type="button" className="text-button" onClick={() => changeMode('login')}>Revenir à la connexion</button>}
       </section>

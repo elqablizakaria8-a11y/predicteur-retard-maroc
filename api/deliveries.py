@@ -98,6 +98,7 @@ def distance_m(point, destination):
 def snapshot(data, now):
     return {key: data[key] for key in ('origin', 'destination', 'planned', 'eta', 'events', 'paused',
                                        'position', 'updated', 'eta_at')} | {
+        'geometry': data.get('geometry'),
         'stale': data['updated'] is not None and now - data['position']['captured'] >= 30,
     }
 
@@ -107,9 +108,10 @@ def delivery_router(signed_in, get_service, clock=time):
     database = lru_cache(maxsize=1)(auth_database)
 
     def owner(request):
-        if not signed_in(request):
+        customer = signed_in(request)
+        if not customer:
             raise HTTPException(401, 'Connectez-vous pour accéder à vos livraisons.')
-        return 1  # First-account installation in Phase 4.
+        return customer
 
     def access(conn, role, header):
         token = (header or '').removeprefix('Bearer ')
@@ -148,7 +150,7 @@ def delivery_router(signed_in, get_service, clock=time):
         planned = datetime.fromisoformat(prediction['estimated_arrival_time']).timestamp()
         now = clock()
         state = dict(origin=route['departure']['label'], destination=route['arrival']['label'],
-                     target=route['arrival'], urban=body.urban, planned=planned, eta=planned, eta_at=None,
+                     geometry=route.get('geometry'), target=route['arrival'], urban=body.urban, planned=planned, eta=planned, eta_at=None,
                      sharing=False, paused=False, position=None, history=[], updated=None, eta_requested=0,
                      events={'created': now}, phone=body.phone)
         driver, viewer = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -174,6 +176,36 @@ def delivery_router(signed_in, get_service, clock=time):
                     outcomes.append('failed')
         return {'id': identifier, 'links': links, 'mail': outcomes}
 
+    @router.post('/{identifier}/cancel', status_code=204)
+    def cancel(identifier: str, request: Request):
+        customer = owner(request)
+        with database().begin() as conn:
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+            row = conn.execute(select(deliveries).where(deliveries.c.id == identifier,
+                deliveries.c.owner == customer)).mappings().first()
+            if not row:
+                raise HTTPException(404, 'Livraison introuvable.')
+            data = row['data']
+            if 'cancelled' in data['events']:
+                return Response(status_code=204)
+            if 'delivered' in data['events'] or row['expires'] <= clock():
+                raise HTTPException(409, 'Cette livraison est terminée.')
+            data['events']['cancelled'] = clock()
+            data.update(position=None, updated=None, history=[], sharing=False, paused=True)
+            save(conn, row)
+        return Response(status_code=204)
+
+    @router.get('/mine/{identifier}')
+    def customer_tracking(identifier: str, request: Request, response: Response):
+        customer = owner(request)
+        with database().connect() as conn:
+            row = conn.execute(select(deliveries).where(deliveries.c.id == identifier,
+                deliveries.c.owner == customer, deliveries.c.expires > clock())).mappings().first()
+            if not row:
+                raise HTTPException(404, 'Livraison indisponible ou expirée.')
+            response.headers['Cache-Control'] = 'no-store'
+            return snapshot(row['data'], clock())
+
     @router.get('/viewer')
     def viewer(authorization: str | None = Header(None)):
         with database().connect() as conn:
@@ -188,7 +220,10 @@ def delivery_router(signed_in, get_service, clock=time):
             events = data['events']
             expires = row['expires']
             recalculate = False
-            if 'delivered' in events:
+            if 'cancelled' in events:
+                if action != 'connect':
+                    raise HTTPException(410, 'Livraison annulée.')
+            elif 'delivered' in events:
                 if action not in ('connect', 'deliver'):
                     raise HTTPException(410, 'Livraison terminée.')
             else:

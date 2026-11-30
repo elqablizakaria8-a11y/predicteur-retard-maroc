@@ -265,7 +265,7 @@
   min-height: 220px;
   padding: clamp(20px, 4vw, 48px);
   border-radius: var(--radius-card);
-  background: linear-gradient(90deg, var(--sidebar-deep), transparent), var(--sidebar) url('./images/forest-road.jpg') center / cover;
+  background: linear-gradient(90deg, var(--sidebar-deep), transparent), var(--sidebar) url('./images/aerial-interchange.jpg') center / cover;
 }
 .page-banner-simulation {
   background-image: linear-gradient(90deg, var(--sidebar-deep), transparent), url('./images/urban-highway.jpg');
@@ -274,3 +274,37 @@
 .page-banner p { max-width: 50ch; }
 .ui-empty { color: var(--text-muted); }
 :focus-visible { outline: 3px solid var(--route); outline-offset: 3px; }
+
+/* Keep the same navigation landmarks across the four workspaces. */
+.sidebar.wasel-nav { background: #102e2c; --nav-selected: #e1ebbd; }
+.wasel-nav[data-view="plan"] { --nav-selected: #eed7a9; }
+.wasel-nav[data-view="simulation"] { --nav-selected: #f0c477; }
+.wasel-nav[data-view="tracking"] { --nav-selected: #afe0bd; }
+.wasel-nav .nav-item { color: #e2ece5; }
+.wasel-nav .nav-item:hover { background: #234741; }
+.wasel-nav .nav-item.active { color: #173831; background: var(--nav-selected); }
+.wasel-nav .nav-short { display: none; }
+.wasel-nav .brand .wasel-mark rect { fill: transparent; }
+@media(max-width:760px) {
+  .sidebar.wasel-nav { padding-inline: clamp(6px,2.3vw,16px); height: 68px; gap: 4px; }
+  .wasel-nav .brand > .wasel-logo { display: none; }
+  .wasel-nav .brand > .compact-brand { display: inline-flex; }
+  .wasel-nav .compact-brand .wasel-mark { width: 32px; height: 32px; }
+  .wasel-nav nav { flex: 1; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; }
+  .wasel-nav .nav-item { flex-direction: column; justify-content: center; gap: 3px; min-height: 48px; padding: 4px 2px; }
+  .wasel-nav .nav-item .nav-full { display: none; }
+  .wasel-nav .nav-item .nav-short { display: inline; font-size: .69rem; line-height: 1.2; }
+  .breadcrumb { min-width: 0; }
+}
+@media(max-width:480px) {
+  .breadcrumb { font-size: 0; gap: 0; }
+  .breadcrumb strong { font-size: .82rem; }
+  .topbar-right { gap: 4px; }
+  .topbar-popover summary { padding: 7px; }
+}
+.departure-help { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-top:6px; line-height:1.45; }
+.departure-help small { color:#59675c; }
+.departure-help button,.desk-history-link { color:#1a5947; font-size:.85rem; font-weight:600; }
+.departure-help button { background:transparent; padding:7px 0; text-decoration:underline; text-underline-offset:3px; }
+.desk-history-link { justify-self:start; padding:8px 0; }
+.desk-history-link:hover { text-decoration:underline; }

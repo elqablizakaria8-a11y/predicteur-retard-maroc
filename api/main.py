@@ -116,7 +116,7 @@ def create_app():
         local = lambda value: value.astimezone(weather.zone).strftime('%Y-%m-%dT%H:%M')
         end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=7)
         return {'cities': list(json.loads((ROOT / 'data/villes_maroc.json').read_text(encoding='utf-8'))),
-                'timezone': 'Africa/Casablanca', 'default_departure': local((now + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)),
+                'timezone': 'Africa/Casablanca', 'default_departure': local(now + timedelta(hours=1)),
                 'min_departure': local(now + timedelta(minutes=1)), 'max_departure': local(end - timedelta(minutes=1))}
 
     @app.post('/api/geocode')

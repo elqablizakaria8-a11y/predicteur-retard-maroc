@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
 
+from api.auth import auth_router
 from api.database import accounts, auth_database
 from api.deliveries import deliveries, delivery_router
 
@@ -80,6 +81,38 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.call('POST','position',driver,json=point).status_code,410)
         self.now+=7200
         self.assertEqual(self.call('GET','viewer',viewer).status_code,404)
+
+    def test_signup_shared_links_and_owner_cancellation(self):
+        app = FastAPI()
+        auth, customer = auth_router()
+        app.include_router(auth)
+        app.include_router(delivery_router(customer, lambda: self.service, lambda: self.now))
+        with TestClient(app) as owner, TestClient(app) as other, TestClient(app) as guest:
+            for client, email in [(owner, 'first@example.test'), (other, 'second@example.test')]:
+                credentials = {'email': email, 'password': 'sample customer password'}
+                self.assertEqual(client.post('/api/auth/signup', json=credentials).status_code, 201)
+                client.delete('/api/auth/session')
+                self.assertEqual(client.post('/api/auth/session', json=credentials).status_code, 200)
+            delivery = owner.post('/api/deliveries', json=self.form).json()
+            cancel = '/api/deliveries/' + delivery['id'] + '/cancel'
+            self.assertEqual(other.get('/api/deliveries').json()['deliveries'], [])
+            detail = '/api/deliveries/mine/' + delivery['id']
+            self.assertEqual(owner.get(detail).json()['origin'], 'Casablanca')
+            self.assertEqual(other.get(detail).status_code, 404)
+            self.assertEqual(guest.get(detail).status_code, 401)
+            self.assertEqual(other.post(cancel).status_code, 404)
+            self.assertEqual(guest.post(cancel).status_code, 401)
+            driver, viewer = ({'Authorization': 'Bearer ' + delivery['links'][role].split('/')[-1]}
+                              for role in ('driver', 'viewer'))
+            self.assertEqual(guest.post('/api/deliveries/driver/start', headers=driver).status_code, 200)
+            point = dict(latitude=34.02, longitude=-6.85, accuracy=10, captured=self.now)
+            self.assertEqual(guest.post('/api/deliveries/position', headers=driver, json=point).status_code, 204)
+            self.assertEqual(guest.get('/api/deliveries/viewer', headers=viewer).json()['position'], point)
+            self.assertEqual(owner.post(cancel).status_code, 204)
+            state = guest.get('/api/deliveries/viewer', headers=viewer).json()
+            self.assertIn('cancelled', state['events'])
+            self.assertIsNone(state['position'])
+            self.assertEqual(guest.post('/api/deliveries/position', headers=driver, json=point).status_code, 410)
 
     def test_unused_expiry_and_multiple_deliveries(self):
         _, viewer = self.create()

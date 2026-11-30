@@ -61,7 +61,7 @@
   padding: clamp(24px, 5vw, 68px);
   border-radius: var(--radius-card);
   background: linear-gradient(90deg, #07152af7 0%, #07152ae0 35%, #07152a28 100%),
-    #0b1f3a url('./images/forest-road.jpg') center 48% / cover;
+    #0b1f3a url('./images/atlas-tracking.jpg') center 48% / cover;
   color: #fff;
 }
 .tracking-hero-compact { min-height: 220px; }
@@ -141,3 +141,110 @@
 .delivery-events { display:grid; padding-left:20px; gap:12px; }
 .delivery-events span { display:block; color:var(--text-muted); }
 @media(max-width:700px){.delivery-columns,.delivery-form{grid-template-columns:minmax(0,1fr)}}
+
+.delivery-row { display:grid; grid-template-columns:minmax(0,8fr) minmax(0,5fr); gap:21px; padding:21px clamp(16px,3vw,34px); }
+.delivery-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 13px; min-width:0; }
+.delivery-summary strong { font-size:1.15rem; overflow-wrap:anywhere; }
+.delivery-summary small { flex-basis:100%; color:var(--text-muted); }
+.delivery-summary .delivery-chip { font-size:.8rem; font-weight:600; padding:4px 10px; }
+.delivery-controls { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.delivery-open,.delivery-controls button,.tracking-back { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; border-radius:10px; padding:8px 13px; font-weight:600; font-size:.9rem; text-decoration:none; }
+.delivery-open { background:#185848; color:white; }
+.delivery-open:hover { background:#104438; }
+.delivery-controls button { border:1px solid #e5cfc9; background:white; color:#833c31; }
+.delivery-controls button:hover { background:#fff2ee; }
+.tracking-back { width:fit-content; color:#185848; background:#e6f1ec; margin-bottom:13px; }
+.public-delivery { width:min(100%,1200px); gap:21px; }
+@media(min-width:900px) {
+  .public-delivery { grid-template-columns:minmax(0,8fr) minmax(0,5fr); align-items:start; }
+  .public-delivery > * { grid-column:1/-1; }
+  .public-delivery > .tracking-card:has(+ .delivery-columns) { grid-column:1; }
+  .public-delivery > .delivery-columns { grid-column:2; grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:700px) {
+  .delivery-row { grid-template-columns:minmax(0,1fr); gap:13px; }
+  .delivery-controls { justify-content:flex-start; }
+  .delivery-controls:empty { display:none; }
+}
+
+/* The delivery canvas extends to the edges; its contents share one reading width. */
+main.tracking-landscape {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: none;
+  min-height: 100svh;
+  margin: 0;
+  padding: clamp(16px, 3vw, 42px) clamp(16px, 4vw, 68px) 55px;
+  background: linear-gradient(135deg, #dfe8de, #f4f1e7 58%, #e4eae1);
+}
+.tracking-landscape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('./images/tracking-contours.png') top left / 860px auto repeat;
+  opacity: .54;
+  mask-image: linear-gradient(100deg, #000, #0003 42%, #0004 68%, #000);
+}
+.tracking-landscape .public-delivery {
+  max-width: 1200px;
+  gap: clamp(13px, 1.6vw, 21px);
+}
+.tracking-landscape .tracking-back {
+  margin: 0;
+  padding: 0 5px;
+  background: transparent;
+  color: #234c40;
+}
+.tracking-landscape .tracking-back:hover { text-decoration: underline; }
+.tracking-landscape .tracking-hero {
+  min-width: 0;
+  min-height: clamp(205px, 20vw, 294px);
+  padding: clamp(23px, 4vw, 52px);
+  background: linear-gradient(85deg, #0a242bf2, #0a242b96 46%, #10282010 85%),
+              #224448 url('./images/valley-route.jpg') center 54% / cover;
+  box-shadow: 0 10px 30px #213b3214;
+}
+.tracking-landscape .tracking-hero-copy { max-width: 100%; }
+.tracking-landscape .tracking-section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #e5f1e9;
+  font-size: .84rem;
+  font-weight: 600;
+}
+.tracking-landscape .tracking-hero h1 {
+  font-size: clamp(2.1rem, 4vw, 4rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.tracking-landscape .tracking-card { padding: clamp(18px, 2vw, 28px); }
+.tracking-landscape .tracking-map { border: 1px solid #d5e0d6; }
+.tracking-landscape .tracking-arrival {
+  color: white;
+  gap: 10px;
+  background: linear-gradient(90deg, #102923f7, #102923da 45%, #12251d6b),
+              #143f33 url('./images/mist-bend.jpg') center 60% / cover;
+  border-color: transparent;
+}
+.tracking-arrival h2 { display: flex; align-items: center; gap: 8px; color: white; }
+.tracking-arrival-time { font-size: clamp(2.4rem, 3.5vw, 3.55rem); font-weight: 600; letter-spacing: -.055em; line-height: 1.08; }
+.tracking-arrival-time span { display: block; margin: 6px 0; font-size: .95rem; font-weight: 500; letter-spacing: 0; }
+.tracking-arrival p,.tracking-arrival small { color: #ecf4ef; }
+.tracking-landscape .delivery-events { list-style: none; margin: 4px 0 0; padding: 0; gap: 0; }
+.delivery-events li { position: relative; padding: 0 0 16px 26px; }
+.delivery-events li:last-child { padding-bottom: 0; }
+.delivery-events li::before { content: ''; position: absolute; top: 5px; left: 0; width: 10px; height: 10px; border: 2px solid #a4b8aa; border-radius: 50%; }
+.delivery-events li:not(:last-child)::after { content: ''; position: absolute; top: 20px; left: 6px; bottom: 0; border-left: 1px solid #cad6cc; }
+.delivery-events .step-reached::before { border-color: #2a6451; background: #2a6451; }
+.delivery-events li span { font-size: .82rem; }
+@media (max-width: 600px) {
+  .tracking-landscape .tracking-hero { background-position: center, 62% center; }
+  .tracking-landscape .tracking-map { height: 300px; }
+}
+.tracking-landscape .tracking-hero h1 svg { display: inline-block; vertical-align: .02em; }

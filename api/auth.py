@@ -88,20 +88,20 @@ def auth_router():
         if not raw:
             return False
         with db().connect() as conn:
-            return conn.execute(select(tokens.c.digest).where(tokens.c.digest == digest(raw),
-                                tokens.c.purpose == 'session', tokens.c.expires > int(time()))).first() is not None
+            return conn.execute(select(tokens.c.owner).where(tokens.c.digest == digest(raw),
+                                tokens.c.purpose == 'session', tokens.c.expires > int(time()))).scalar_one_or_none()
 
-    def issue_token(kind, lifetime):
+    def issue_token(kind, lifetime, owner):
         raw = secrets.token_urlsafe(32)
         now = int(time())
         with db().begin() as conn:
             conn.execute(delete(tokens).where(tokens.c.expires <= now))
-            conn.execute(insert(tokens).values(digest=digest(raw), purpose=kind, expires=now + lifetime))
+            conn.execute(insert(tokens).values(digest=digest(raw), purpose=kind, owner=owner, expires=now + lifetime))
         return raw
 
-    def sign_in(request, response, remember=False):
+    def sign_in(request, response, owner, remember=False):
         lifetime = 30 * 24 * HOUR if remember else 8 * HOUR
-        response.set_cookie(COOKIE, issue_token('session', lifetime), httponly=True,
+        response.set_cookie(COOKIE, issue_token('session', lifetime, owner), httponly=True,
                             samesite='strict', secure=request.url.scheme == 'https',
                             max_age=lifetime if remember else None)
         response.headers['Cache-Control'] = 'no-store'
@@ -117,7 +117,7 @@ def auth_router():
         with db().connect() as conn:
             configured = account(conn) is not None
         response.headers['Cache-Control'] = 'no-store'
-        return {'signed_in': protected(request), 'setup_available': not configured,
+        return {'signed_in': bool(protected(request)), 'setup_available': not configured,
                 'google_available': all(google_config()),
                 'reset_available': bool(os.getenv('RESEND_API_KEY') and os.getenv('WASEL_MAIL_FROM'))}
 
@@ -135,21 +135,35 @@ def auth_router():
                                                       password_hash=PASSWORDS.hash(body.password)))
         except IntegrityError:
             raise HTTPException(409, 'Le compte client est déjà configuré.') from None
-        sign_in(request, response)
+        sign_in(request, response, 1)
+        return {'signed_in': True}
+
+    @router.post('/signup', status_code=201)
+    def signup(body: Credentials, request: Request, response: Response):
+        throttle(request, 'signup')
+        email = valid_email(body.email)
+        valid_password(body.password)
+        try:
+            with db().begin() as conn:
+                customer = conn.execute(insert(accounts).values(email=email,
+                    password_hash=PASSWORDS.hash(body.password)).returning(accounts.c.id)).scalar_one()
+        except IntegrityError:
+            raise HTTPException(409, 'Cette adresse est déjà utilisée.') from None
+        sign_in(request, response, customer)
         return {'signed_in': True}
 
     @router.post('/session')
     def login(body: Credentials, request: Request, response: Response, remember: bool = False):
         throttle(request, 'login')
         with db().connect() as conn:
-            client = account(conn)
+            client = conn.execute(select(accounts).where(accounts.c.email == body.email.strip().lower())).mappings().first()
         try:
             PASSWORDS.verify(client['password_hash'] if client else DUMMY_HASH, body.password)
         except VerificationError:
             raise HTTPException(401, INVALID) from None
         if not client or not secrets.compare_digest(client['email'].encode(), body.email.strip().lower().encode()):
             raise HTTPException(401, INVALID)
-        sign_in(request, response, remember)
+        sign_in(request, response, client['id'], remember)
         return {'signed_in': True}
 
     @router.delete('/session', status_code=204)
@@ -167,9 +181,9 @@ def auth_router():
         if not key or not sender:
             raise HTTPException(503, 'La récupération par e-mail est indisponible.')
         with db().connect() as conn:
-            client = account(conn)
+            client = conn.execute(select(accounts).where(accounts.c.email == body.email.strip().lower())).mappings().first()
         if client and client['email'] == body.email.strip().lower():
-            link = f"{public_url()}/#/suivi?reset={issue_token('reset', 15 * 60)}"
+            link = f"{public_url()}/#/suivi?reset={issue_token('reset', 15 * 60, client['id'])}"
             try:
                 requests.post('https://api.resend.com/emails', headers={'Authorization': f'Bearer {key}'},
                               json={'from': sender, 'to': [client['email']],
@@ -184,11 +198,11 @@ def auth_router():
         valid_password(body.password)
         with db().begin() as conn:
             consumed = conn.execute(delete(tokens).where(tokens.c.digest == digest(body.token),
-                                    tokens.c.purpose == 'reset', tokens.c.expires > int(time())))
-            if consumed.rowcount != 1:
+                                    tokens.c.purpose == 'reset', tokens.c.expires > int(time())).returning(tokens.c.owner)).scalar_one_or_none()
+            if consumed is None:
                 raise HTTPException(400, 'Ce lien est invalide ou a expiré.')
-            conn.execute(update(accounts).where(accounts.c.id == 1).values(password_hash=PASSWORDS.hash(body.password)))
-            conn.execute(delete(tokens))
+            conn.execute(update(accounts).where(accounts.c.id == consumed).values(password_hash=PASSWORDS.hash(body.password)))
+            conn.execute(delete(tokens).where(tokens.c.owner == consumed))
 
     @router.get('/google')
     def google_start(request: Request):
@@ -239,7 +253,7 @@ def auth_router():
             if linked.rowcount != 1:
                 return response
         response.headers['Location'] = '/#/suivi'
-        sign_in(request, response)
+        sign_in(request, response, client['id'])
         return response
 
     return router, protected

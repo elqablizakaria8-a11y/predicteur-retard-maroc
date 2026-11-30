@@ -1,102 +1,53 @@
-import { CalendarDays, Clock3, CloudSun, Flag, MapPin, Navigation, Play, Route, Truck } from 'lucide-react';
-import { formatClock, formatDelay, formatDuration, KpiCard } from './Dashboard.jsx';
-import { WaselLogo } from './Logo.jsx';
-import aerialInterchange from './images/aerial-interchange.jpg';
-import cityMap from './images/city-map.jpg';
-import eveningTraffic from './images/evening-traffic.jpg';
-import urbanHighway from './images/urban-highway.jpg';
+import { ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, ChevronDown, Clock3, CloudSun, LocateFixed, MapPin, Route, Truck } from 'lucide-react';
 import './home.css';
 
-const steps = [
-  [MapPin, 'Choisissez votre trajet', 'Indiquez votre départ et votre destination au Maroc.', 'Casablanca → Rabat', cityMap, 'Carte stylisée d’un réseau routier urbain'],
-  [CalendarDays, 'Fixez le départ', 'Sélectionnez la date et l’heure locale du trajet.', 'Départ à 15 h 00', eveningTraffic, 'Circulation dense à la tombée de la nuit'],
-  [Clock3, 'Lisez votre estimation', 'Comparez le temps de référence avec la durée prévue.', '1 h 10 estimée', aerialInterchange, 'Vue aérienne d’un échangeur autoroutier'],
-  [Truck, 'Suivez la simulation', 'Démarrez, mettez en pause ou accélérez le parcours.', 'Simulation · 48 %', urbanHighway, 'Véhicules sur une autoroute urbaine au crépuscule'],
+const destinations = [
+  { page: 'plan', icon: Route, label: 'Planifier un trajet', description: 'Choisissez vos villes et votre heure de départ. Comparez la durée prévue au temps de référence.' },
+  { page: 'simulation', icon: Truck, label: 'Simulation', description: 'Parcourez votre itinéraire à votre rythme avec les commandes de lecture.' },
+  { page: 'tracking', icon: LocateFixed, label: 'Suivi GPS', description: 'Retrouvez vos livraisons et la dernière position partagée par le livreur.' },
 ];
-
-const features = [
-  [Clock3, 'Durée du trajet', 'Estimez votre temps de conduite et votre heure d’arrivée.'],
-  [Route, 'Écart estimé', 'Comparez la prédiction au temps de référence OSRM.'],
-  [CloudSun, 'Météo au départ', 'Consultez les conditions prévues à l’heure choisie.'],
-  [Truck, 'Simulation', 'Suivez un véhicule simulé sur l’itinéraire.'],
-  [Navigation, 'Suivi GPS', 'Consultez la dernière position partagée par un livreur.'],
-  [MapPin, 'Couverture Maroc', 'Planifiez des trajets urbains et interurbains.'],
-];
-
-export function StepCard({ icon: Icon, title, description, preview, image, alt, step }) {
-  return <article className="card home-step">
-    <img className="step-photo" src={image} alt={alt} loading="lazy" decoding="async" />
-    <div className="step-copy">
-      <div className="step-preview" aria-hidden="true"><Icon size={17} /><span>{preview}</span></div>
-      <h3>{step && <span className="home-step-number">{step}. </span>}{title}</h3><p>{description}</p>
-    </div>
-  </article>;
-}
-
-export function FeatureCard({ icon: Icon, title, description }) {
-  return <article className="card home-feature">
-    <span className="section-icon"><Icon size={19} aria-hidden="true" /></span>
-    <h3>{title}</h3><p>{description}</p>
-  </article>;
-}
 
 export default function Home({ navigate }) {
   return <main className="wasel-home">
-    <section className="home-hero">
-      <div className="home-hero-copy">
-        <WaselLogo />
-        <span className="home-kicker"><MapPin size={16} /> Trajets au Maroc</span>
-        <h1>Anticiper. Planifier. Livrer.</h1>
-        <p>Estimez votre heure d’arrivée, comparez votre temps de conduite à la référence et visualisez votre trajet.</p>
-        <div className="home-actions">
-          <button className="primary-button" onClick={() => navigate('plan')}>Commencer</button>
-          <button className="home-secondary" onClick={() => navigate('simulation')}><Play size={17} /> Voir la simulation</button>
-        </div>
+    <header className="home-cover">
+      <div className="home-cover-copy">
+        <p className="home-location"><MapPin size={15} aria-hidden="true" />Trajets au Maroc</p>
+        <h1>Votre carnet<br />de route.</h1>
+        <p className="home-intro">Préparez votre itinéraire, estimez votre heure d’arrivée et suivez vos livraisons avec Wasel.</p>
+        <button className="home-start" onClick={() => navigate('plan')}>Planifier un trajet <ArrowRight size={18} aria-hidden="true" /></button>
       </div>
-      <div className="home-hero-visual" role="img" aria-label="Illustration aérienne d’une route bordée d’arbres">
-        <div className="home-route-preview" aria-hidden="true"><svg viewBox="0 0 240 120"><path d="M16 94 56 81 97 91 130 45 178 52 222 20" /><circle cx="16" cy="94" r="6" /><circle cx="222" cy="20" r="6" /></svg></div>
-        <div className="hero-route"><Route size={20} /><span>Casablanca <span aria-hidden="true">→</span> Rabat<small>Exemple de trajet</small></span></div>
+      <div className="home-cover-image" role="img" aria-label="Une route sinueuse vue du ciel traverse une forêt dense." />
+    </header>
+    <nav className="home-destinations" aria-label="Outils Wasel">
+      {destinations.map(({ page, icon: Icon, label, description }) => <button className={'home-tool home-tool-' + page} key={page} onClick={() => navigate(page)}>
+        <span className="home-tool-icons"><span className="home-tool-mark"><Icon size={22} aria-hidden="true" /></span><ArrowUpRight size={19} aria-hidden="true" /></span>
+        <strong>{label}</strong><span>{description}</span>
+      </button>)}
+    </nav>
+    <div className="home-insights">
+      <section className="journey-ticket" aria-labelledby="example-title">
+        <header><div><p className="home-trip-label">Exemple de trajet</p><h2 id="example-title">Casablanca <span>→</span> Rabat</h2></div>
+          <span className="ticket-duration"><Clock3 size={16} aria-hidden="true" />1 h 10 estimée</span></header>
+        <div className="ticket-times"><div><small>Départ</small><strong>15:00</strong></div>
+          <div className="ticket-track" aria-hidden="true"><i/><Route size={22}/><i/></div>
+          <div><small>Arrivée prévue</small><strong>16:10</strong></div></div>
+        <footer><span>Temps de référence <b>1 h 08</b></span><span>Écart estimé <b>+2 min</b></span></footer>
+      </section>
+      <section className="home-history-card"><ChartNoAxesColumnIncreasing aria-hidden="true" size={25}/>
+        <h2>Votre historique</h2><p>Consultez vos livraisons passées et l’activité de votre compte par période.</p>
+        <button onClick={() => navigate('history')}>Voir mes statistiques <ArrowUpRight size={16} aria-hidden="true"/></button>
+      </section>
+    </div>
+    <details className="home-guide">
+      <summary>Comment Wasel estime votre trajet <ChevronDown size={18} aria-hidden="true" /></summary>
+      <div className="estimate-guide">
+        <div><Route size={18} aria-hidden="true"/><h3>Itinéraire</h3><p>OSRM calcule la route entre vos deux adresses et sa durée de référence à partir des données OpenStreetMap.</p></div>
+        <div><CloudSun size={18} aria-hidden="true"/><h3>Heure et météo</h3><p>Le modèle tient compte de l’heure locale et des prévisions Open-Meteo pour estimer la durée du trajet.</p></div>
+        <div><Clock3 size={18} aria-hidden="true"/><h3>Heure d’arrivée</h3><p>Wasel ajoute la durée estimée à l’heure de départ. Ici, un départ à 15 h 00 mène à une arrivée prévue à 16 h 10.</p></div>
       </div>
-    </section>
-
-    <section className="home-section" aria-labelledby="how-title">
-      <h2 id="how-title">Comment ça marche</h2>
-      <ol className="home-steps">
-        {steps.map(([icon, title, description, preview, image, alt], index) => <li key={title}><StepCard {...{ icon, title, description, preview, image, alt, step: index + 1 }} /></li>)}
-      </ol>
-    </section>
-
-    <section className="home-section" aria-labelledby="example-title">
-      <h2 id="example-title">Casablanca → Rabat</h2>
-      <p className="home-section-note">Exemple illustratif pour un départ à 15 h 00.</p>
-      <div className="home-example dashboard-kpis">
-        <div className="metrics-grid">
-          <KpiCard icon={Clock3} label="Temps de référence" value={68} format={formatDuration} />
-          <KpiCard icon={Navigation} label="Durée estimée" value={70} format={formatDuration} className="featured-metric" />
-          <KpiCard icon={Route} label="Écart estimé" value={2} format={formatDelay} suffix="min" />
-          <KpiCard icon={Flag} label="Arrivée estimée" value={16 * 60 + 10} format={formatClock} />
-        </div>
-      </div>
-    </section>
-
-    <section className="home-section" aria-labelledby="features-title">
-      <h2 id="features-title">Ce que vous pouvez faire</h2>
-      <div className="home-features">
-        {features.map(([icon, title, description]) => <FeatureCard key={title} {...{ icon, title, description }} />)}
-      </div>
-    </section>
-
-    <section className="card home-sources">
-      <h2>Sous le capot</h2>
-      <p>OpenStreetMap fournit les données de la carte. OSRM calcule l’itinéraire et son temps de référence. Open-Meteo fournit les prévisions au départ.</p>
-      <p>Wasel est un prototype éducatif. Son modèle a été entraîné sur des trajets simulés, et le véhicule de la démonstration suit une animation.</p>
-    </section>
-    <section className="home-cta">
-      <h2>Prêt à préparer votre prochain trajet ?</h2>
-      <button className="primary-button" onClick={() => navigate('plan')}>Planifier un trajet</button>
-    </section>
-    <footer className="page-footer">
-      <span>Wasel · Prototype éducatif</span>
+    </details>
+    <footer className="home-footer">
+      <p>Wasel · Prototype éducatif fondé sur des trajets simulés.</p>
       <div><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><a href="https://project-osrm.org/">OSRM</a><a href="https://open-meteo.com/">Open-Meteo</a></div>
     </footer>
   </main>;
