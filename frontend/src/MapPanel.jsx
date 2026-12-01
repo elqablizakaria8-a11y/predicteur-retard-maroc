@@ -28,7 +28,7 @@ export default function MapPanel({ result, track, fraction, running, mapRef }) {
   const sample = track ? sampleTrack(track, fraction) : null;
   return <div className="map-shell">
     <MapContainer center={[32.6, -7.25]} zoom={6} ref={mapRef} scrollWheelZoom={false} className="journey-map" aria-label="Carte de l’itinéraire et position simulée">
-      <TileLayer url={import.meta.env.VITE_MAP_TILE_URL || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' eventHandlers={{ tileerror: () => setTileError(true), load: () => setTileError(false) }} />
+      <TileLayer url={import.meta.env.VITE_MAP_TILE_URL || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'} attribution={import.meta.env.VITE_MAP_TILE_ATTRIBUTION || (import.meta.env.VITE_MAP_TILE_URL ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : 'Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, USGS, NGA')} eventHandlers={{ tileerror: () => setTileError(true), load: () => setTileError(false) }} />
       {positions && <><FitRoute positions={positions} />
         <Polyline positions={positions} pathOptions={{ color: 'var(--route)', weight: 5, opacity: .85 }} />
         {fraction > 0 && <Polyline positions={sample.travelled.map(latLon)} pathOptions={{ color: 'var(--sidebar)', weight: 6 }} />}
