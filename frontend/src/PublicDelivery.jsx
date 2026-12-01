@@ -114,7 +114,7 @@ export default function PublicDelivery({ role, token, deliveryId }) {
       <section className="card tracking-card"><h2>{route.events.delivered ? 'Livrée' : route.paused ? 'Partage en pause' : point ? 'Position du livreur' : 'En attente de la position du livreur'}</h2>
         {point && <p>{route.stale || Date.now()/1000-point.captured >= 30 ? 'Position ancienne' : 'Position récente'} · Dernière réception {clockLabel(route.updated)} · Précision ±{Math.round(point.accuracy)} m</p>}
           {(path?.length || point) ? <MapContainer bounds={path?.length ? path : undefined} center={point ? [point.latitude, point.longitude] : undefined} zoom={14} className="tracking-map" scrollWheelZoom={false}>
-            <TileLayer url={import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+            <TileLayer url={import.meta.env.VITE_MAP_TILE_URL || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
             {path?.length > 0 && <Polyline positions={path} />}
             {point && <><Center position={point} /><CircleMarker center={[point.latitude, point.longitude]} radius={9} pathOptions={{color:'var(--surface)',fillColor:'var(--route)',fillOpacity:1}} /></>}
           </MapContainer> : null}
